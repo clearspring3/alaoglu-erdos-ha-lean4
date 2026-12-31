@@ -77,13 +77,13 @@ private lemma noDvd4_sound (p : ℕ) :
     simp only [noDvd4, Bool.and_eq_true] at h
     rcases h with ⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, hrest⟩
     by_cases hk0 : k = d
-    · subst hk0; exact checkDiv_sound p d h0 hksq
+    · rw [hk0] at hksq ⊢; exact checkDiv_sound p d h0 hksq
     · by_cases hk1' : k = d + 1
-      · subst hk1'; exact checkDiv_sound p (d + 1) h1 hksq
+      · rw [hk1'] at hksq ⊢; exact checkDiv_sound p (d + 1) h1 hksq
       · by_cases hk2' : k = d + 2
-        · subst hk2'; exact checkDiv_sound p (d + 2) h2 hksq
+        · rw [hk2'] at hksq ⊢; exact checkDiv_sound p (d + 2) h2 hksq
         · by_cases hk3' : k = d + 3
-          · subst hk3'; exact checkDiv_sound p (d + 3) h3 hksq
+          · rw [hk3'] at hksq ⊢; exact checkDiv_sound p (d + 3) h3 hksq
           · exact ih (d + 4) hrest k (by omega) (by omega) hksq
 
 private lemma prime_of_noDvd4 (p : ℕ) (hp2 : 2 ≤ p) (hbound : p < 180 * 180)
@@ -463,7 +463,8 @@ private lemma checkEntry_sound (i : Fin 3) (n : ℕ) (t : ℕ × ℕ × ℕ)
     refine ⟨hp, hple, ?_⟩
     have harg2 : arg 2 n t.1 = C / ((t.1 : ℝ) ^ (1 / (t.1 : ℝ)) - 1) := by
       simp only [arg, show (2 : Fin 3) ≠ 0 by decide, show (2 : Fin 3) ≠ 1 by decide, ↓reduceIte, C]
-      ring
+      rw [div_div]
+    change ⌊Real.logb (t.1 : ℝ) (arg 2 n t.1)⌋ - 1 = (t.2.1 : ℤ)
     rw [harg2]
     exact exp_eq_of_powBounds t.1 t.1 t.2.1 C hp hp_pos hCpos h_lt h_le
 
@@ -618,10 +619,11 @@ private lemma prod_pow_dvd_and_factorization (N : ℕ) (S : List (ℕ × ℕ × 
         prod_map_pow_pos l (fun t => t.2.1) hl_primes
       rw [Nat.factorization_mul (pow_ne_zero _ ha_prime.ne_zero) (Nat.ne_of_gt hl_pos),
         Finsupp.add_apply]
-      rcases List.mem_cons.mp ht with rfl | htl
-      · have hzero : (l.map (fun t => t.1 ^ t.2.1)).prod.factorization a.1 = 0 :=
+      rcases List.mem_cons.mp ht with hta | htl
+      · rw [hta]
+        have hzero : (l.map (fun (x : ℕ × ℕ × ℕ) => x.1 ^ x.2.1)).prod.factorization a.1 = 0 :=
           Nat.factorization_eq_zero_of_not_dvd
-            (ha_prime.coprime_iff_not_dvd.mp (coprime_prod_map_pow a.1 l (fun t => t.2.1) ha_cop_l))
+            (ha_prime.coprime_iff_not_dvd.mp (coprime_prod_map_pow a.1 l (fun x => x.2.1) ha_cop_l))
         rw [ha_prime.factorization_pow, Finsupp.single_eq_same, hzero, add_zero]
       · have hne : a.1 ≠ t.1 := fun heq => ha_not_mem ⟨t, htl, heq.symm⟩
         rw [ha_prime.factorization_pow, Finsupp.single_eq_of_ne hne.symm, zero_add]
