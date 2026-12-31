@@ -32,8 +32,8 @@ All three variants fail to be highly abundant:
 
 ## Proof Architecture
 
-1. **Prime Valuation Isolation (`factorization_eq_of_eq_Phi`):** Since $N = \Phi_i(n)$ as a rational product over $q \in \operatorname{primesLE}(n)$, clearing denominators on $q \ne p$ gives $N \cdot V = p^{e_p} \cdot U$ with $\gcd(p, U) = \gcd(p, V) = 1$, immediately extracting `N.factorization p = e_p` for the 6 or 8 witness primes without touching any other prime $q \le n$.
-2. **Rational Power Equivalence (`exp_eq_of_powBounds`):** Each floor identity $\lfloor \log_p(\operatorname{arg}(i, n, p)) \rfloor - 1 = e$ is reduced to the pure integer-exponent rational bounds $(1 + C / p^{e+2})^m < p \le (1 + C / p^{e+1})^m$.
+1. **Prime Valuation Isolation (`factorization_eq_of_eq_Phi`):** Since $N = \Phi_i(n)$ as a rational product over $q \in \mathrm{primesLE}(n)$, clearing denominators on $q \ne p$ gives $N \cdot V = p^{e_p} \cdot U$ with $\gcd(p, U) = \gcd(p, V) = 1$, immediately extracting `N.factorization p = e_p` for the 6 or 8 witness primes without touching any other prime $q \le n$.
+2. **Rational Power Equivalence (`exp_eq_of_powBounds`):** Each floor identity $\lfloor \log_p(\mathrm{arg}(i, n, p)) \rfloor - 1 = e$ is reduced to the pure integer-exponent rational bounds $(1 + C / p^{e+2})^m < p \le (1 + C / p^{e+1})^m$.
 3. **Kernel-Verified Fixed-Point Binary Exponentiation (`powUpperAux`, `powLowerAux`):** Two structurally recursive fixed-point $\mathbb{N}$ functions (denominator $D = 10^{10}$) with formally proved soundness lemmas certify all 40 rational power inequalities using pure kernel `decide` (zero `native_decide`).
 4. **Multiplicativity of $\sigma$ (`not_isHighlyAbundant_of_cert`):** Factoring $N = R \cdot P$ and $m = R \cdot P'$ with $\gcd(R, P) = \gcd(R, P') = 1$ yields $0 < m < N$ and $\sigma(N) = \sigma(R)\sigma(P) \le \sigma(R)\sigma(P') = \sigma(m)$, contradicting `IsHighlyAbundant (Phi i n)`.
 

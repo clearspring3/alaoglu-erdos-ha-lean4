@@ -46,35 +46,48 @@ def IsHighlyAbundant (q : ℚ) : Prop :=
 /-- Fixed-point scaling denominator $D = 10^{10}$. -/
 def FP_D : ℕ := 10000000000
 
-/-- Structurally recursive trial-division checker: verifies no integer `k` with `d ≤ k < d + fuel`
-and `k * k ≤ p` divides `p`. -/
-def noDvdSq (p : ℕ) : ℕ → ℕ → Bool
-  | 0, _ => true
-  | fuel + 1, d => if d * d > p then true else (p % d != 0) && noDvdSq p fuel (d + 1)
+/-- Checks that either `d * d > p` or `d` does not divide `p`. -/
+def checkDiv (p d : ℕ) : Bool :=
+  (d * d > p) || (p % d != 0)
 
-private lemma noDvdSq_sound (p : ℕ) :
-    ∀ (fuel d : ℕ), noDvdSq p fuel d = true →
-      ∀ k, d ≤ k → k < d + fuel → k * k ≤ p → ¬ (k ∣ p) := by
+/-- Structurally recursive trial-division checker (4 divisors per step): verifies no integer `k`
+with `d ≤ k < d + 4 * fuel` and `k * k ≤ p` divides `p`. -/
+def noDvd4 (p : ℕ) : ℕ → ℕ → Bool
+  | 0, _ => true
+  | fuel + 1, d =>
+    checkDiv p d && checkDiv p (d + 1) && checkDiv p (d + 2) && checkDiv p (d + 3) &&
+      noDvd4 p fuel (d + 4)
+
+private lemma checkDiv_sound (p d : ℕ) (h : checkDiv p d = true) (hsq : d * d ≤ p) :
+    ¬ (d ∣ p) := by
+  simp only [checkDiv, Bool.or_eq_true, decide_eq_true_eq, bne_iff_ne, ne_eq] at h
+  rcases h with hgt | hmod
+  · omega
+  · intro hdvd
+    exact hmod (Nat.mod_eq_zero_of_dvd hdvd)
+
+private lemma noDvd4_sound (p : ℕ) :
+    ∀ (fuel d : ℕ), noDvd4 p fuel d = true →
+      ∀ k, d ≤ k → k < d + 4 * fuel → k * k ≤ p → ¬ (k ∣ p) := by
   intro fuel
   induction fuel with
-  | zero => intro d _ k hk1 hk2 _ _; omega
+  | zero => intro d _ k hk1 hk2 _; omega
   | succ fuel ih =>
     intro d h k hk1 hk2 hksq
-    unfold noDvdSq at h
-    split at h
-    · rename_i hgt
-      have : d * d ≤ k * k := Nat.mul_le_mul hk1 hk1
-      omega
-    · simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at h
-      rcases h with ⟨hmod, hrest⟩
-      by_cases hkd : k = d
-      · subst hkd
-        intro hdvd
-        exact hmod (Nat.mod_eq_zero_of_dvd hdvd)
-      · exact ih (d + 1) hrest k (by omega) (by omega) hksq
+    simp only [noDvd4, Bool.and_eq_true] at h
+    rcases h with ⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, hrest⟩
+    by_cases hk0 : k = d
+    · subst hk0; exact checkDiv_sound p d h0 hksq
+    · by_cases hk1' : k = d + 1
+      · subst hk1'; exact checkDiv_sound p (d + 1) h1 hksq
+      · by_cases hk2' : k = d + 2
+        · subst hk2'; exact checkDiv_sound p (d + 2) h2 hksq
+        · by_cases hk3' : k = d + 3
+          · subst hk3'; exact checkDiv_sound p (d + 3) h3 hksq
+          · exact ih (d + 4) hrest k (by omega) (by omega) hksq
 
-private lemma prime_of_noDvdSq (p : ℕ) (hp2 : 2 ≤ p) (hbound : p < 200 * 200)
-    (h : noDvdSq p 200 2 = true) : p.Prime := by
+private lemma prime_of_noDvd4 (p : ℕ) (hp2 : 2 ≤ p) (hbound : p < 180 * 180)
+    (h : noDvd4 p 45 2 = true) : p.Prime := by
   by_contra hnp
   have hne1 : p ≠ 1 := by omega
   have hmin_dvd : p.minFac ∣ p := Nat.minFac_dvd p
@@ -82,8 +95,8 @@ private lemma prime_of_noDvdSq (p : ℕ) (hp2 : 2 ≤ p) (hbound : p < 200 * 200
   have hmin_sq : p.minFac * p.minFac ≤ p := by
     have hsq := Nat.minFac_sq_le_self (by omega) hnp
     simpa [sq] using hsq
-  have hmin_lt : p.minFac < 200 := by nlinarith
-  exact noDvdSq_sound p 200 2 h p.minFac hmin_ge2 (by omega) hmin_sq hmin_dvd
+  have hmin_lt : p.minFac < 180 := by nlinarith
+  exact noDvd4_sound p 45 2 h p.minFac hmin_ge2 (by omega) hmin_sq hmin_dvd
 
 /-- Structurally recursive fixed-point upper bound on `(num / den)^m` scaled by `FP_D`. -/
 def powUpperAux (num den : ℕ) : ℕ → ℕ → ℕ
@@ -165,7 +178,7 @@ private lemma powUpperAux_sound (num den : ℕ) (hden : 0 < den) :
         calc
           ((num : ℝ) / (den : ℝ)) ^ m
               = ((num : ℝ) / (den : ℝ)) ^ (2 * (m / 2)) * ((num : ℝ) / (den : ℝ)) := by
-                  rw [hm_eq, pow_succ]
+                  rw [← pow_succ, ← hm_eq]
           _ ≤ ((sq : ℝ) / (FP_D : ℝ)) * ((num : ℝ) / (den : ℝ)) :=
                 mul_le_mul_of_nonneg_right hsq hx0
           _ = (((sq * num : ℕ) : ℝ) / (den : ℝ)) / (FP_D : ℝ) := by
@@ -236,7 +249,7 @@ private lemma powLowerAux_sound (num den cap : ℕ) (hden : 0 < den) :
           _ = ((sq : ℝ) / (FP_D : ℝ)) * ((num : ℝ) / (den : ℝ)) := by push_cast; ring
           _ ≤ ((num : ℝ) / (den : ℝ)) ^ (2 * (m / 2)) * ((num : ℝ) / (den : ℝ)) :=
                 mul_le_mul_of_nonneg_right hsq (by positivity)
-          _ = ((num : ℝ) / (den : ℝ)) ^ m := by rw [hm_eq, pow_succ]
+          _ = ((num : ℝ) / (den : ℝ)) ^ m := by rw [← pow_succ, ← hm_eq]
       · have hbeq : (m % 2 == 1) = false := by simp [hodd]
         rw [if_neg (by simp [hbeq])]
         have hm_eq : m = 2 * (m / 2) := by omega
@@ -307,7 +320,7 @@ def checkEntry (mode n : ℕ) (t : ℕ × ℕ × ℕ) : Bool :=
       (p ^ (e + 2) + n, p ^ (e + 2), p ^ (e + 1) + n, p ^ (e + 1), p - 1)
     else
       (p ^ (e + 3) + n * (p - 1), p ^ (e + 3), p ^ (e + 2) + n * (p - 1), p ^ (e + 2), p)
-  (1 ≤ n) && (2 ≤ p) && (p ≤ n) && (p < 200 * 200) && (m < 2 ^ 16) && noDvdSq p 200 2 &&
+  (1 ≤ n) && (2 ≤ p) && (p ≤ n) && (p < 180 * 180) && (m < 2 ^ 16) && noDvd4 p 45 2 &&
     (powUpperAux numLo denLo 16 m < p * FP_D) &&
     (p * FP_D ≤ powLowerAux numHi denHi (p * FP_D) 16 m)
 
@@ -321,7 +334,7 @@ private lemma checkEntry_sound (i : Fin 3) (n : ℕ) (t : ℕ × ℕ × ℕ)
     simp only [checkEntry, Fin.isValue, Fin.val_zero, beq_self_eq_true, ↓reduceIte,
       Bool.and_eq_true, decide_eq_true_eq] at h
     rcases h with ⟨⟨⟨⟨⟨⟨⟨hn1, hp2⟩, hple⟩, hpbound⟩, hmlt⟩, hnd⟩, hup⟩, hlo⟩
-    have hp : t.1.Prime := prime_of_noDvdSq t.1 hp2 hpbound hnd
+    have hp : t.1.Prime := prime_of_noDvd4 t.1 hp2 hpbound hnd
     have hp_pos : 0 < t.1 := hp.pos
     have hdenLo : 0 < t.1 ^ (t.2.1 + 2) := pow_pos hp_pos _
     have hdenHi : 0 < t.1 ^ (t.2.1 + 1) := pow_pos hp_pos _
@@ -359,7 +372,7 @@ private lemma checkEntry_sound (i : Fin 3) (n : ℕ) (t : ℕ × ℕ × ℕ)
     simp only [checkEntry, Fin.isValue, Fin.val_one, show (1 == 0) = false from rfl,
       beq_self_eq_true, ↓reduceIte, Bool.and_eq_true, decide_eq_true_eq] at h
     rcases h with ⟨⟨⟨⟨⟨⟨⟨hn1, hp2⟩, hple⟩, hpbound⟩, hmlt⟩, hnd⟩, hup⟩, hlo⟩
-    have hp : t.1.Prime := prime_of_noDvdSq t.1 hp2 hpbound hnd
+    have hp : t.1.Prime := prime_of_noDvd4 t.1 hp2 hpbound hnd
     have hp_pos : 0 < t.1 := hp.pos
     have hm_pos : 0 < t.1 - 1 := by omega
     have hdenLo : 0 < t.1 ^ (t.2.1 + 2) := pow_pos hp_pos _
@@ -393,14 +406,15 @@ private lemma checkEntry_sound (i : Fin 3) (n : ℕ) (t : ℕ × ℕ × ℕ)
               powLowerAux_sound _ _ _ hdenHi 16 (t.1 - 1) hmlt
     refine ⟨hp, hple, ?_⟩
     simp only [arg, show (1 : Fin 3) ≠ 0 by decide, ↓reduceIte]
-    have hcast_m : ((t.1 - 1 : ℕ) : ℝ) = (t.1 : ℝ) - 1 := Nat.cast_sub (by omega)
+    have hcast_m : ((t.1 - 1 : ℕ) : ℝ) = (t.1 : ℝ) - 1 := by
+      simpa using Nat.cast_sub (R := ℝ) (show 1 ≤ t.1 by omega)
     rw [← hcast_m]
     exact exp_eq_of_powBounds t.1 (t.1 - 1) t.2.1 (n : ℝ) hp hm_pos (Nat.cast_pos.mpr hn1) h_lt h_le
   · -- i = 2
     simp only [checkEntry, Fin.isValue, Fin.val_two, show (2 == 0) = false from rfl,
       show (2 == 1) = false from rfl, ↓reduceIte, Bool.and_eq_true, decide_eq_true_eq] at h
     rcases h with ⟨⟨⟨⟨⟨⟨⟨hn1, hp2⟩, hple⟩, hpbound⟩, hmlt⟩, hnd⟩, hup⟩, hlo⟩
-    have hp : t.1.Prime := prime_of_noDvdSq t.1 hp2 hpbound hnd
+    have hp : t.1.Prime := prime_of_noDvd4 t.1 hp2 hpbound hnd
     have hp_pos : 0 < t.1 := hp.pos
     have hdenLo : 0 < t.1 ^ (t.2.1 + 3) := pow_pos hp_pos _
     have hdenHi : 0 < t.1 ^ (t.2.1 + 2) := pow_pos hp_pos _
@@ -410,7 +424,8 @@ private lemma checkEntry_sound (i : Fin 3) (n : ℕ) (t : ℕ × ℕ × ℕ)
       have hnR : (0 : ℝ) < (n : ℝ) := Nat.cast_pos.mpr hn1
       have hpR : (0 : ℝ) < (t.1 : ℝ) := Nat.cast_pos.mpr hp_pos
       exact div_pos (mul_pos hnR (by linarith)) hpR
-    have hcast_pm1 : ((t.1 - 1 : ℕ) : ℝ) = (t.1 : ℝ) - 1 := Nat.cast_sub (by omega)
+    have hcast_pm1 : ((t.1 - 1 : ℕ) : ℝ) = (t.1 : ℝ) - 1 := by
+      simpa using Nat.cast_sub (R := ℝ) (show 1 ≤ t.1 by omega)
     have h_lt : (1 + C / (t.1 : ℝ) ^ (t.2.1 + 2)) ^ t.1 < (t.1 : ℝ) := by
       have h1 : 1 + C / (t.1 : ℝ) ^ (t.2.1 + 2) =
           ((t.1 ^ (t.2.1 + 3) + n * (t.1 - 1) : ℕ) : ℝ) / ((t.1 ^ (t.2.1 + 3) : ℕ) : ℝ) := by
@@ -486,13 +501,13 @@ private lemma factorization_eq_of_eq_Phi (i : Fin 3) (n N p e : ℕ)
   have hUpos : 0 < U := by
     apply Finset.prod_pos
     intro q hq
-    have hqp : q.Prime := (Nat.mem_primesLE.mp (Finset.mem_of_mem_erase hq)).2
+    have hqpos : 0 < q := (Nat.mem_primesLE.mp (Finset.mem_of_mem_erase hq)).2.pos
     simp only [u]
     split_ifs <;> positivity
   have hVpos : 0 < V := by
     apply Finset.prod_pos
     intro q hq
-    have hqp : q.Prime := (Nat.mem_primesLE.mp (Finset.mem_of_mem_erase hq)).2
+    have hqpos : 0 < q := (Nat.mem_primesLE.mp (Finset.mem_of_mem_erase hq)).2.pos
     simp only [v]
     split_ifs <;> positivity
   have hcopU : Nat.Coprime p U := by
@@ -542,7 +557,7 @@ private lemma geomSumNat_eq_sum_range (p k : ℕ) :
     geomSumNat p k = ∑ j ∈ Finset.range (k + 1), p ^ j := by
   induction k with
   | zero => simp [geomSumNat]
-  | succ k ih => rw [geomSumNat, ih, Finset.sum_range_succ]
+  | succ k ih => rw [geomSumNat, Finset.sum_range_succ, ih]
 
 private lemma sigma_prime_pow (p : ℕ) (hp : p.Prime) (k : ℕ) :
     ArithmeticFunction.sigma 1 (p ^ k) = geomSumNat p k := by
@@ -574,8 +589,8 @@ private lemma prod_pow_dvd_and_factorization (N : ℕ) (S : List (ℕ × ℕ × 
     (hprimes : ∀ t ∈ S, t.1.Prime)
     (hnodup : (S.map Prod.fst).Nodup)
     (hfac : ∀ t ∈ S, N.factorization t.1 = t.2.1) :
-    (S.map (fun t => t.1 ^ t.2.1)).prod ∣ N ∧
-    ∀ t ∈ S, (S.map (fun t => t.1 ^ t.2.1)).prod.factorization t.1 = t.2.1 := by
+    (S.map (fun (t : ℕ × ℕ × ℕ) => t.1 ^ t.2.1)).prod ∣ N ∧
+    ∀ t ∈ S, (S.map (fun (t : ℕ × ℕ × ℕ) => t.1 ^ t.2.1)).prod.factorization t.1 = t.2.1 := by
   induction S with
   | nil => simp
   | cons a l ih =>
@@ -659,11 +674,10 @@ private lemma not_isHighlyAbundant_of_cert (i : Fin 3) (n : ℕ) (S : List (ℕ 
   obtain ⟨hP_dvd, hP_fac⟩ := prod_pow_dvd_and_factorization N S hprimes hnodup hfac
   set R := N / P
   have hN_eq : R * P = N := Nat.div_mul_cancel hP_dvd
-  have hRpos : 0 < R := by
-    by_contra hR0
-    have hRzero : R = 0 := by omega
-    rw [hRzero, zero_mul] at hN_eq
-    omega
+  have hRpos : 0 < R :=
+    Nat.pos_of_ne_zero (fun hR0 => by
+      rw [hR0, zero_mul] at hN_eq
+      exact Nat.ne_of_gt hNpos hN_eq.symm)
   have hR_cop : ∀ t ∈ S, Nat.Coprime R t.1 := by
     intro t ht
     have hNfac := congrArg (fun k => k.factorization t.1) hN_eq
@@ -707,14 +721,17 @@ def witness12 : List (ℕ × ℕ × ℕ) :=
   [(7, 5, 6), (17, 3, 4), (223, 1, 2),
    (26539, 1, 0), (26681, 1, 0), (26683, 0, 1)]
 
+set_option maxRecDepth 4096 in
 private lemma not_ha_phi0 : ¬ IsHighlyAbundant (Phi 0 266847) :=
   not_isHighlyAbundant_of_cert 0 266847 witness0
     (by decide) (by decide) (by decide) (by decide)
 
+set_option maxRecDepth 4096 in
 private lemma not_ha_phi1 : ¬ IsHighlyAbundant (Phi 1 271998) :=
   not_isHighlyAbundant_of_cert 1 271998 witness12
     (by decide) (by decide) (by decide) (by decide)
 
+set_option maxRecDepth 4096 in
 private lemma not_ha_phi2 : ¬ IsHighlyAbundant (Phi 2 271998) :=
   not_isHighlyAbundant_of_cert 2 271998 witness12
     (by decide) (by decide) (by decide) (by decide)
