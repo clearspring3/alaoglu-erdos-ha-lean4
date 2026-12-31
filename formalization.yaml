@@ -1,0 +1,98 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Complete Formal Disproof of Mathoverflow 515124 (Alaoglu–Erdős Highly Abundant Variants) in Lean 4"
+  description: >-
+    Self-contained Lean 4 (v4.36.0, Mathlib fc4f59e5) complete disproof of all four open questions
+    from Mathoverflow 515124 (FormalConjectures/Mathoverflow/515124.lean) over the verbatim
+    definitions arg, Phi, and IsHighlyAbundant from google-deepmind/formal-conjectures.
+    The problem defines three variants Phi_0(n), Phi_1(n), Phi_2(n) of the Alaoglu–Erdős exponent
+    formula for colossally abundant numbers and asks whether each construction always produces a
+    highly abundant number. We disprove all three variants (and the combined statement) via explicit
+    small-support prime-factorization perturbations:
+    (1) For i = 0, N = Phi 0 266847 is not highly abundant: replacing the 8-prime subproduct
+    2^18 * 3^11 * 7^6 * 41^2 * 26113 * 26153 with 2^17 * 3^10 * 7^5 * 41^3 * 26339 * 26561 yields
+    m < N (ratio A/B = 28683197339 / 28683198138 < 1) with strictly larger sum of divisors
+    sigma(m) > sigma(N).
+    (2) For both i = 1 and i = 2 simultaneously, N = Phi i 271998 is not highly abundant: replacing
+    the 6-prime subproduct 7^5 * 17^3 * 223 * 26539 * 26681 with 7^6 * 17^4 * 223^2 * 26683 yields
+    m < N (ratio A/B = 708086771 / 708087059 < 1) with strictly larger sigma(m) > sigma(N).
+    By multiplicativity of sigma and prime-valuation isolation on the product Phi i n, only the
+    6 or 8 modified primes need their exact exponents certified; each exponent floor inequality
+    reduces to exact rational integer-power bounds verified by a formally sound fixed-point binary
+    exponentiation checker using pure kernel decide (zero native_decide, zero sorry, standard axioms
+    [propext, Classical.choice, Quot.sound] only).
+  authors:
+    - "Chapman Voris"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Chapman Voris"
+
+classification:
+  arxiv: ["math.NT"]
+  msc2020: ["11A25", "11N37"]
+
+sources:
+  - title: "Disproof of all three Alaoglu–Erdős highly abundant variants in Mathoverflow 515124 via local prime-exponent perturbations"
+    authors: ["Chapman Voris"]
+    type: "original-proof"
+    relationship: "other"
+    note: >-
+      Constructs explicit counterexamples N = Phi 0 266847 (8-prime perturbation) and N = Phi 1 271998,
+      Phi 2 271998 (shared 6-prime perturbation) proving strictly smaller m < N with sigma(m) > sigma(N),
+      and formally certifies all four negated statements in Lean 4 without native_decide.
+  - title: "Mathoverflow 515124: Are always these variations of the Alaoglu–Erdős exponent formula for colossally abundant numbers, highly abundant numbers?"
+    authors: ["José Damián Espinosa"]
+    type: "other"
+    relationship: "background"
+    id: "https://mathoverflow.net/questions/515124"
+    note: >-
+      Poses the three variants Phi_1(n), Phi_2(n), Phi_3(n) and asks whether they always produce
+      highly abundant numbers. All three are disproved here.
+  - title: "Formal Conjectures: Mathoverflow/515124.lean"
+    authors: ["The Formal Conjectures Authors"]
+    type: "software"
+    relationship: "other"
+    id: "https://github.com/google-deepmind/formal-conjectures/blob/main/FormalConjectures/Mathoverflow/515124.lean"
+    license: "Apache-2.0"
+    note: >-
+      Supplies the verbatim Lean 4 definitions Mathoverflow515124.arg, Mathoverflow515124.Phi, and
+      Mathoverflow515124.IsHighlyAbundant and the four open theorem statements disproved in this repository.
+
+related_formalizations:
+  - id: "https://github.com/google-deepmind/formal-conjectures"
+    relationship: "builds-on"
+    note: >-
+      Reproduces Mathoverflow515124.arg, Mathoverflow515124.Phi, and Mathoverflow515124.IsHighlyAbundant
+      verbatim from FormalConjectures/Mathoverflow/515124.lean (Apache-2.0) and proves the exact
+      negations of all four open statements in that file.
+
+automation:
+  methods:
+    - method: "agent"
+      framework: "Antigravity + AXIOM-OMEGA"
+  tool_setup: >-
+    Counterexamples were discovered via a Lagrangian dual relaxation against the colossally abundant
+    exponent profile combined with threshold-boundary prime matching near P_1(n) ~ n / log n.
+    All four Lean 4.36.0 disproofs use a formally proved fixed-point binary-exponentiation bound
+    checker (zero native_decide) and are verified end-to-end by Palomar's full submission workflow
+    (Lean kernel + Comparator + con-ron + nanoda).
+
+review:
+  status: "self-assessed"
+
+scope:
+  summary: >-
+    Certifies all four sealed declarations Mathoverflow515124.mathoverflow_515124,
+    Mathoverflow515124.mathoverflow_515124.variants.first,
+    Mathoverflow515124.mathoverflow_515124.variants.second, and
+    Mathoverflow515124.mathoverflow_515124.variants.third in Lean 4 v4.36.0
+    (Challenge.lean / Solution.lean / comparator.json), proving the exact negation of every open
+    question in FormalConjectures/Mathoverflow/515124.lean over its verbatim definitions. All
+    non-Challenge Lean modules compile with zero sorry, zero native_decide, and exclusively Lean 4's
+    three standard axioms [propext, Classical.choice, Quot.sound]. Challenge.lean contains the four
+    intentional sorry stubs defining the Palomar Comparator audit surface.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
